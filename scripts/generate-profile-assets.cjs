@@ -45,8 +45,8 @@ async function main() {
 
   process.env.TZ = 'Asia/Shanghai'
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: process.env.TZ }).format()
-  const saying = await dailySaying(date)
   const dots = generate()
+  const saying = await dailySaying(date)
 
   await mkdir(output, { recursive: true })
   await Promise.all([

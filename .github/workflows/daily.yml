@@ -4,17 +4,17 @@ on:
   push:
     branches:
       - master
-    paths:
-      - '.github/workflows/daily.yml'
-      - 'scripts/generate-profile-assets.cjs'
-      - 'package.json'
-      - 'package-lock.json'
   schedule:
     # Beijing time: 00:03, with retries at 01:23 and 06:43.
     - cron: '3 16 * * *'
     - cron: '23 17 * * *'
     - cron: '43 22 * * *'
   workflow_dispatch:
+    inputs:
+      only_if_stale:
+        description: Skip generation when both images are current
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -27,28 +27,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
         with:
-          node-version: '24'
-      - run: npm ci
-      - run: npm run generate -- "$RUNNER_TEMP/profile-assets"
-      - name: Validate SVGs
-        run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          from xml.etree import ElementTree
-          for name in ('daily-saying.svg', '365dots.svg'):
-              path = Path(os.environ['RUNNER_TEMP']) / 'profile-assets' / name
-              root = ElementTree.parse(path).getroot()
-              if root.tag != '{http://www.w3.org/2000/svg}svg' or len(root) == 0:
-                  raise ValueError(f'Invalid SVG: {path}')
-          PY
+          persist-credentials: false
       - uses: actions/checkout@v5
         with:
           ref: profile-assets
           path: published
+      - name: Check published images
+        id: published
+        if: github.event_name == 'schedule' || inputs.only_if_stale
+        run: |
+          if python3 scripts/validate-profile-assets.py published --today; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v5
+        if: steps.published.outputs.current != 'true'
+        with:
+          node-version: '24'
+      - run: npm ci
+        if: steps.published.outputs.current != 'true'
+      - run: npm run generate -- "$RUNNER_TEMP/profile-assets"
+        if: steps.published.outputs.current != 'true'
+      - name: Validate SVGs
+        if: steps.published.outputs.current != 'true'
+        run: python3 scripts/validate-profile-assets.py "$RUNNER_TEMP/profile-assets"
       - name: Publish both images
+        if: steps.published.outputs.current != 'true'
         working-directory: published
         run: |
           cp "$RUNNER_TEMP/profile-assets/"*.svg .
