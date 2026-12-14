@@ -13,8 +13,11 @@ async function download(url) {
 }
 
 async function dailySaying(date) {
-  const { content, note, picture4, picture3, picture2, picture } =
-    await (await download('https://open.iciba.com/dsapi')).json()
+  const quoteUrl = new URL('https://open.iciba.com/dsapi/')
+  quoteUrl.searchParams.set('date', date)
+  const { dateline, content, note, picture4, picture3, picture2, picture } =
+    await (await download(quoteUrl)).json()
+  if (dateline !== date) throw new Error(`Daily saying is unavailable for ${date}`)
   const background = picture4 || picture3 || picture2 || picture
   if (!content || !note || !background) throw new Error('Incomplete daily saying')
 
