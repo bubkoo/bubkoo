@@ -67,8 +67,23 @@ function imageTraffic(page) {
 }
 
 async function inspectImageElement(locator, timeout) {
-  await locator.scrollIntoViewIfNeeded({ timeout })
+  const cutoff = Date.now() + timeout
+  do {
+    const remaining = Math.max(1, cutoff - Date.now())
+    try {
+      const result = await inspectConnectedImage(locator, remaining)
+      if (result.connected) return result
+    } catch (error) {
+      if (!error.message.includes('Element is not attached')) throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, 100))
+  } while (Date.now() < cutoff)
+  throw Error('The rendered image element was repeatedly replaced')
+}
+
+function inspectConnectedImage(locator, timeout) {
   return locator.evaluate(async (image, timeout) => {
+    image.scrollIntoView({ block: 'nearest' })
     let decoded = false
     let decodeError
     let timer
@@ -87,6 +102,7 @@ async function inspectImageElement(locator, timeout) {
     }
 
     return {
+      connected: image.isConnected,
       currentSrc: image.currentSrc,
       requestedSrc: image.src,
       canonicalSrc: image.getAttribute('data-canonical-src'),
@@ -129,10 +145,13 @@ function verifyImage(image, card, expectedDate, expectedSource, direct) {
   assert.ok(image.decoded, image.decodeError || 'Image did not decode')
   assert.equal(image.width, card.width)
   assert.equal(image.height, card.height)
-  if (expectedSource) assert.equal(new URL(image.source).href, new URL(expectedSource).href)
+  if (expectedSource) {
+    const expected = Array.isArray(expectedSource) ? expectedSource : [expectedSource]
+    assert.ok(expected.includes(networkUrl(image.source)), 'The homepage uses an unexpected image URL')
+  }
   if (direct) {
     assert.equal(networkUrl(image.currentSrc), networkUrl(expectedSource))
-  } else if (image.canonicalSrc) {
+  } else {
     assert.equal(new URL(image.currentSrc).hostname, 'camo.githubusercontent.com')
   }
   assert.equal(image.status, 200, image.networkError || 'No successful response for the selected image')

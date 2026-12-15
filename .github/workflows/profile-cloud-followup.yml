@@ -2,7 +2,7 @@ name: Follow up the live profile image check (one time)
 
 on:
   push:
-    branches: [codex/profile-cloud-followup-2026-12-16, codex/profile-cloud-followup-smoke]
+    branches: [codex/profile-cloud-followup-2026-12-16, codex/profile-cloud-followup-smoke-v2]
     paths: ['.github/workflows/profile-cloud-followup.yml']
 
 permissions:
@@ -33,13 +33,13 @@ jobs:
         run: |
           timeout 16m gh run watch 49483406246 -R bubkoo/bubkoo --interval 25 --compact || true
           gh run download 49483406246 -R bubkoo/bubkoo -n github-profile-midnight-2026-12-16 -D first
-      - name: Check the live homepage and recover stale image URLs when verified
+      - name: Verify the live homepage, preview refreshed links and confirm the result
         if: github.ref_name == 'codex/profile-cloud-followup-2026-12-16'
         env:
           GH_TOKEN: ${{ github.token }}
         run: NODE_PATH="$RUNNER_TEMP/profile-check/node_modules" node scripts/profile-cloud-followup.cjs --publish
       - name: Check today's live homepage and a disposable README preview
-        if: github.ref_name == 'codex/profile-cloud-followup-smoke'
+        if: github.ref_name == 'codex/profile-cloud-followup-smoke-v2'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

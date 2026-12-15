@@ -2,6 +2,7 @@
 
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
+const { createHash } = require('node:crypto')
 const { chromium } = require('playwright')
 const { sampleProfile, sampleOrigins } = require('./profile-browser.cjs')
 
@@ -12,11 +13,15 @@ const stableSources = {
   '365dots.svg': 'https://bubkoo-server.vercel.app/profile/365dots.svg',
 }
 const expectedDate = process.env.PROFILE_EXPECTED_DATE || '2026-12-16'
+const recoverySuffix = `?profile-recovery=${expectedDate}`
+const allowedSources = Object.fromEntries(Object.entries(stableSources).map(([file, url]) => [
+  file, [url, url + recoverySuffix],
+]))
 const publish = process.argv.includes('--publish')
 const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' })
 const readmePath = '/contents/README.md'
-const previewBranch = 'codex/profile-image-recovery-2026-12-16'
-const smokeBranch = 'codex/profile-cloud-followup-smoke'
+const previewBranch = `codex/profile-image-recovery-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`
+const smokeBranch = 'codex/profile-cloud-followup-smoke-v2'
 const report = { expectedDate, publish, observations: [] }
 
 function record(fields) {
@@ -98,16 +103,23 @@ async function recover(browser, sources) {
   const latest = await github(`${readmePath}?ref=master`)
   assert.equal(latest.sha, original.sha, 'README changed during validation')
   assert.equal(clock.format(new Date()), expectedDate, 'The Beijing date changed before publication')
-  const deployed = await saveReadme('master', original.sha, updated, 'Refresh stale GitHub profile image URLs')
-  record({ phase: 'published', commit: deployed.commit.sha })
+  const deployedBlob = createHash('sha1').update(`blob ${Buffer.byteLength(updated)}\0`).update(updated).digest('hex')
+  let deployed
   try {
+    deployed = await saveReadme('master', original.sha, updated, 'Refresh stale GitHub profile image URLs')
+  } catch (error) {
+    const current = await github(`${readmePath}?ref=master`)
+    if (current.sha !== deployedBlob) throw error
+  }
+  try {
+    record({ phase: 'published', commit: deployed?.commit.sha, blob: deployedBlob })
     if (!(await review(browser, 'production-after-repair', home, sources, 8)).ok) {
       throw Error('The repaired homepage did not pass two fresh browser visits')
     }
     return 'repaired-and-verified'
   } catch (error) {
     const current = await github(`${readmePath}?ref=master`)
-    assert.equal(current.sha, deployed.content.sha, 'README changed after publication and requires review')
+    assert.equal(current.sha, deployedBlob, 'README changed after publication and requires review')
     const originalReadme = Buffer.from(original.content, 'base64').toString()
     const reverted = await saveReadme('master', current.sha, originalReadme, 'Restore previous profile image links')
     record({ phase: 'rolled-back', commit: reverted.commit.sha })
@@ -153,7 +165,7 @@ async function main() {
   })
   try {
     if (process.argv.includes('--smoke')) return await smoke(browser)
-    const initial = await review(browser, 'production', home)
+    const initial = await review(browser, 'production', home, allowedSources)
     if (initial.ok) return 'verified-without-changes'
 
     const failed = initial.sample.images?.filter(image => !image.ok)
@@ -161,7 +173,7 @@ async function main() {
     const candidateSources = { ...stableSources }
     for (const image of failed) {
       assert.equal(image.canonicalSrc, stableSources[image.file], 'The homepage no longer uses the expected image link')
-      candidateSources[image.file] += `?profile-recovery=${expectedDate}`
+      candidateSources[image.file] += recoverySuffix
     }
     for (let attempt = 0; attempt < 4; attempt++) {
       const direct = await sampleOrigins(browser, { sources: candidateSources, expectedDate })
@@ -169,7 +181,7 @@ async function main() {
       if (direct.ok) return publish ? recover(browser, candidateSources) : 'candidate-origin-verified-read-only'
       if (attempt < 3) {
         await new Promise(resolve => setTimeout(resolve, 60000))
-        if ((await review(browser, 'production-retry', home, undefined, 2)).ok) return 'recovered-without-changes'
+        if ((await review(browser, 'production-retry', home, allowedSources, 2)).ok) return 'recovered-without-changes'
       }
     }
     throw Error('The Vercel origin is still unavailable or serving incomplete content')
