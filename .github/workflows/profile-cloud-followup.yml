@@ -53,3 +53,13 @@ jobs:
           path: profile-cloud-followup.json
           retention-days: 7
           if-no-files-found: warn
+      - name: Summarize the initial check and the final verification
+        if: always()
+        run: |
+          if test -f profile-cloud-followup.json; then
+            jq -r '
+              (.observations[] | select(.phase == "first-visit") |
+                "- First midnight visit: \(if .result then .result elif .startedNearMidnight == false then "runner started late" elif .firstVisitPassed then "passed" else "failed" end)"),
+              (.observations[] | select(.phase == "result") | "- Follow-up: \(.result)")
+            ' profile-cloud-followup.json >> "$GITHUB_STEP_SUMMARY"
+          fi
