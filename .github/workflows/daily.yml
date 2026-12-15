@@ -4,11 +4,6 @@ on:
   push:
     branches:
       - master
-  schedule:
-    # Beijing time: 00:03, with retries at 01:23 and 06:43.
-    - cron: '3 16 * * *'
-    - cron: '23 17 * * *'
-    - cron: '43 22 * * *'
   workflow_dispatch:
     inputs:
       only_if_stale:
@@ -35,7 +30,7 @@ jobs:
           path: published
       - name: Check published images
         id: published
-        if: github.event_name == 'schedule' || inputs.only_if_stale
+        if: inputs.only_if_stale
         run: |
           if python3 scripts/validate-profile-assets.py published --today; then
             echo 'current=true' >> "$GITHUB_OUTPUT"
