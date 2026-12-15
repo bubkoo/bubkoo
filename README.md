@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="https://bubkoo-server.vercel.app/profile/daily-saying.svg" alt="Daily saying" width="457" />
-  <img src="https://bubkoo-server.vercel.app/profile/365dots.svg" alt="Year progress" width="381"/>
+  <img src="https://bubkoo-server.vercel.app/profile/daily-saying.svg?profile-recovery-smoke=2026-12-15" alt="Daily saying" width="457" />
+  <img src="https://bubkoo-server.vercel.app/profile/365dots.svg?profile-recovery-smoke=2026-12-15" alt="Year progress" width="381"/>
 </p>
 
 <!-- <p align="center">
