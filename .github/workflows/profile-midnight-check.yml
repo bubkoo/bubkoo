@@ -1,0 +1,36 @@
+name: Verify profile images across midnight (one time)
+
+on:
+  push:
+    branches: [codex/profile-midnight-2026-12-16]
+    paths: ['.github/workflows/profile-midnight-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    environment: profile-midnight-2026-12-16
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/profile-check" --no-save playwright@1.66.0
+          "$RUNNER_TEMP/profile-check/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Open the live GitHub profile after midnight
+        run: NODE_PATH="$RUNNER_TEMP/profile-check/node_modules" node scripts/profile-midnight-check.cjs
+      - name: Preserve the first-visit result and retry evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-profile-midnight-2026-12-16
+          path: profile-midnight-report.json
+          if-no-files-found: warn
+          retention-days: 7
