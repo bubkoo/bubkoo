@@ -1,0 +1,55 @@
+name: Follow up the live profile image check (one time)
+
+on:
+  push:
+    branches: [codex/profile-cloud-followup-2026-12-16, codex/profile-cloud-followup-smoke]
+    paths: ['.github/workflows/profile-cloud-followup.yml']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  followup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: ${{ github.ref_name == 'codex/profile-cloud-followup-2026-12-16' && 'profile-cloud-followup-2026-12-16' || 'profile-cloud-followup-smoke' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --prefix "$RUNNER_TEMP/profile-check" --no-save playwright@1.66.0
+          "$RUNNER_TEMP/profile-check/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Retrieve the original first-visit result
+        if: github.ref_name == 'codex/profile-cloud-followup-2026-12-16'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          timeout 16m gh run watch 49483406246 -R bubkoo/bubkoo --interval 25 --compact || true
+          gh run download 49483406246 -R bubkoo/bubkoo -n github-profile-midnight-2026-12-16 -D first
+      - name: Check the live homepage and recover stale image URLs when verified
+        if: github.ref_name == 'codex/profile-cloud-followup-2026-12-16'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: NODE_PATH="$RUNNER_TEMP/profile-check/node_modules" node scripts/profile-cloud-followup.cjs --publish
+      - name: Check today's live homepage and a disposable README preview
+        if: github.ref_name == 'codex/profile-cloud-followup-smoke'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PROFILE_EXPECTED_DATE="$(TZ=Asia/Shanghai date +%F)"
+          NODE_PATH="$RUNNER_TEMP/profile-check/node_modules" node scripts/profile-cloud-followup.cjs --smoke
+      - name: Preserve the follow-up evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-profile-cloud-followup
+          path: profile-cloud-followup.json
+          retention-days: 7
+          if-no-files-found: warn
