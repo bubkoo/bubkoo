@@ -38,7 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: NODE_PATH="$RUNNER_TEMP/profile-check/node_modules" node scripts/profile-cloud-followup.cjs --publish
-      - name: Check today's live homepage and a disposable README preview
+      - name: Verify today's homepage and a disposable GitHub README preview
         if: github.ref_name == 'codex/profile-cloud-followup-smoke-v2'
         env:
           GH_TOKEN: ${{ github.token }}
