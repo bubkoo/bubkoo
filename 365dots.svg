@@ -2,8 +2,8 @@
   <rect width="340" height="175" fill="#000" />
   <g transform="translate(0, 24)">
     <text class="text-year" transform="translate(15, 0)">2026</text>
-    <text class="text-percent" transform="translate(170, 0)">99%</text>
-    <text class="text-progress" transform="translate(325, 0)">363/365</text>
+    <text class="text-percent" transform="translate(170, 0)">100%</text>
+    <text class="text-progress" transform="translate(325, 0)">364/365</text>
   </g>
   <g transform="translate(15, 40)" fill="#6FF2E9" stroke-width="0" opacity="0.3" >
     <circle cx="5" cy="5"  />
@@ -735,7 +735,8 @@
     <circle cx="255" cy="115"  class="fadeIn" style="animation-delay: 7200ms" />
     <circle cx="265" cy="115"  class="fadeIn" style="animation-delay: 7220ms" />
     <circle cx="275" cy="115"  class="fadeIn" style="animation-delay: 7240ms" />
-    <circle cx="285" cy="115"  class="blink" style="animation-delay: 7360ms" />
+    <circle cx="285" cy="115"  class="fadeIn" style="animation-delay: 7260ms" />
+    <circle cx="295" cy="115"  class="blink" style="animation-delay: 7380ms" />
 	</g>
   <style>
     circle {
